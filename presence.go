@@ -127,7 +127,13 @@ func (cli *Client) SubscribePresence(ctx context.Context, jid types.JID) error {
 // SendChatPresence updates the user's typing status in a specific chat.
 //
 // The media parameter can be set to indicate the user is recording media (like a voice message) rather than typing a text message.
+//
+// Phone numbers are replaced with the LID of the user, as the recipient won't see chat states sent to a phone number.
 func (cli *Client) SendChatPresence(ctx context.Context, jid types.JID, state types.ChatPresence, media types.ChatPresenceMedia) error {
+	if cli == nil {
+		return ErrClientIsNil
+	}
+	jid = cli.resolveChatPresenceTarget(ctx, jid)
 	content := []waBinary.Node{{Tag: string(state)}}
 	if state == types.ChatPresenceComposing && len(media) > 0 {
 		content[0].Attrs = waBinary.Attrs{
@@ -141,4 +147,27 @@ func (cli *Client) SendChatPresence(ctx context.Context, jid types.JID, state ty
 		},
 		Content: content,
 	})
+}
+
+// resolveChatPresenceTarget returns the LID of a phone number, or the input JID if it isn't a phone number or has no known LID.
+func (cli *Client) resolveChatPresenceTarget(ctx context.Context, jid types.JID) types.JID {
+	if jid.Server != types.DefaultUserServer || cli.Store.LIDs == nil {
+		// The LID store is nil until the device is paired
+		return jid
+	}
+	lid, err := cli.Store.LIDs.GetLIDForPN(ctx, jid)
+	if err != nil {
+		cli.Log.Warnf("Failed to get LID for PN %s to send chat presence: %v", jid, err)
+		return jid
+	} else if lid.IsEmpty() {
+		info, err := cli.GetUserInfo(ctx, []types.JID{jid})
+		if err != nil {
+			cli.Log.Warnf("Failed to get user info for %s to send chat presence: %v", jid, err)
+			return jid
+		} else if lid = info[jid].LID; lid.IsEmpty() {
+			cli.Log.Warnf("No LID found for %s, sending chat presence to phone number", jid)
+			return jid
+		}
+	}
+	return lid
 }
