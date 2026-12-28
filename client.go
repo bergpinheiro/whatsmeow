@@ -171,6 +171,10 @@ type Client struct {
 	// like the <biz> node interactive messages need. SendRequestExtra.AdditionalNodes is not kept for retries.
 	// msg is wrapped in DeviceSentMessage when the retry is for one of our own devices.
 	RetryAdditionalNodes func(msg *waE2E.Message) *[]waBinary.Node
+	// MessageForPhones returns the content the main devices (phones) get in DMs instead of msg, for messages that phones
+	// and linked devices need in different forms. Nil sends msg to everyone. It's also called when resending the message
+	// for a retry receipt, must not change msg, and must return the same content for the same message.
+	MessageForPhones func(msg *waE2E.Message) *waE2E.Message
 	// Should whatsmeow store recently sent messages in the database so that retry receipts can be accepted
 	// even if the process is restarted? If false, only the in-memory cache and GetMessageForRetry will be used.
 	UseRetryMessageStore bool
