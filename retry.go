@@ -306,7 +306,7 @@ func (cli *Client) handleRetryReceipt(ctx context.Context, receipt *events.Recei
 		if receipt.Sender.ToNonAD() == types.MuseJID {
 			plaintext, err = cli.encryptWASAMessage(ctx, types.MuseJID, messageID, msg.wa)
 		} else {
-			plaintext, err = proto.Marshal(msg.wa)
+			plaintext, err = proto.Marshal(cli.messageForRetryReceipt(receipt, msg.wa))
 		}
 		if err != nil {
 			return fmt.Errorf("failed to prepare message for retry: %w", err)
